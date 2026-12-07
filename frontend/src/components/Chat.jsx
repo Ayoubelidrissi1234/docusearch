@@ -1,27 +1,40 @@
 import { useEffect, useRef } from "react";
 import Message from "./Message";
-import { Book, Menu, Plus, Send, Stop } from "./Icons";
+import { Menu, Plus, Send, Stop } from "./Icons";
 
 const SUGGESTIONS = [
   "Résume ce document en quelques points",
   "Quelles sont les idées principales ?",
-  "Quelles dates et chiffres sont mentionnés ?",
+  "Quelles dates et quels chiffres sont mentionnés ?",
   "Quelle est la conclusion ?",
 ];
 
-export default function Chat({ messages, question, setQuestion, onAsk, onStop, onNew, loading, hasDocuments, nbSelected, onMenu }) {
+export default function Chat({
+  messages,
+  question,
+  setQuestion,
+  onAsk,
+  onStop,
+  onNew,
+  loading,
+  documents,
+  selected,
+  vue,
+  onSources,
+  onMenu,
+}) {
   const fin = useRef(null);
   const zone = useRef(null);
 
   useEffect(() => {
     fin.current?.scrollIntoView({ behavior: "smooth", block: "end" });
-  }, [messages]);
+  }, [messages.length, messages[messages.length - 1]?.text]);
 
   useEffect(() => {
     const t = zone.current;
     if (!t) return;
     t.style.height = "auto";
-    t.style.height = Math.min(t.scrollHeight, 160) + "px";
+    t.style.height = Math.min(t.scrollHeight, 180) + "px";
   }, [question]);
 
   function envoyer(e) {
@@ -36,23 +49,32 @@ export default function Chat({ messages, question, setQuestion, onAsk, onStop, o
     }
   }
 
+  const choisis = documents.filter((d) => selected.includes(d.id));
+  const titre = messages.length ? messages[0].text : "Nouvelle recherche";
+
+  let portee = "Aucun document importé";
+  if (documents.length) {
+    portee =
+      choisis.length === 0
+        ? "Aucun document sélectionné"
+        : choisis.length === 1
+        ? `Recherche dans ${choisis[0].name}`
+        : `Recherche dans ${choisis.length} documents`;
+  }
+
   return (
     <main className="chat">
       <header className="chat-header">
-        <button className="icon-btn menu-btn" onClick={onMenu}>
+        <button className="icon-btn menu-btn" onClick={onMenu} aria-label="Ouvrir la bibliothèque">
           <Menu />
         </button>
-        <div>
-          <h1>Assistant documentaire</h1>
-          <p>
-            {hasDocuments
-              ? `${nbSelected} document${nbSelected > 1 ? "s" : ""} sélectionné${nbSelected > 1 ? "s" : ""}`
-              : "Importez un document pour commencer"}
-          </p>
+        <div className="chat-title">
+          <h1 title={titre}>{titre}</h1>
+          <p>{portee}</p>
         </div>
         {messages.length > 0 && (
-          <button className="ghost-btn new-btn" onClick={onNew} disabled={loading}>
-            <Plus width={15} height={15} /> Nouvelle discussion
+          <button className="btn-secondary" onClick={onNew} disabled={loading} aria-label="Nouvelle recherche">
+            <Plus width={15} height={15} /> <span className="btn-label">Nouvelle recherche</span>
           </button>
         )}
       </header>
@@ -60,28 +82,44 @@ export default function Chat({ messages, question, setQuestion, onAsk, onStop, o
       <div className="messages">
         {messages.length === 0 ? (
           <div className="welcome">
-            <div className="welcome-icon">
-              <Book width={30} height={30} />
-            </div>
-            <h2>Que voulez-vous savoir&nbsp;?</h2>
-            <p>
-              Posez une question sur vos documents. Les réponses sont tirées uniquement de leur contenu,
-              avec les passages sources.
-            </p>
-            {hasDocuments && (
-              <div className="suggestions">
-                {SUGGESTIONS.map((s) => (
-                  <button key={s} onClick={() => onAsk(s)}>
-                    {s}
-                  </button>
-                ))}
-              </div>
+            {documents.length === 0 ? (
+              <>
+                <h2>Commencez par importer un document</h2>
+                <p>
+                  Ajoutez un PDF, un fichier Word ou un fichier texte depuis la bibliothèque. Vous pourrez ensuite lui
+                  poser des questions : chaque réponse indique les passages et les pages d'où elle vient.
+                </p>
+              </>
+            ) : (
+              <>
+                <h2>Que cherchez-vous dans {choisis.length === 1 ? "ce document" : "ces documents"} ?</h2>
+                <p>
+                  Les réponses s'appuient uniquement sur le contenu des documents sélectionnés. Si l'information n'y
+                  figure pas, DocuSearch vous le dit.
+                </p>
+                <ul className="suggestions">
+                  {SUGGESTIONS.map((s) => (
+                    <li key={s}>
+                      <button onClick={() => onAsk(s)} disabled={choisis.length === 0}>
+                        {s}
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </>
             )}
           </div>
         ) : (
           <div className="thread">
             {messages.map((m, i) => (
-              <Message key={i} message={m} index={i} question={messages[i - 1]?.text || ""} />
+              <Message
+                key={i}
+                message={m}
+                index={i}
+                question={messages[i - 1]?.text || ""}
+                selectionne={i === vue}
+                onSources={onSources}
+              />
             ))}
             <div ref={fin} />
           </div>
@@ -96,20 +134,26 @@ export default function Chat({ messages, question, setQuestion, onAsk, onStop, o
             value={question}
             onChange={(e) => setQuestion(e.target.value)}
             onKeyDown={touche}
-            placeholder={hasDocuments ? "Posez votre question…" : "Importez d'abord un document"}
-            disabled={!hasDocuments}
+            placeholder={documents.length ? "Posez une question sur vos documents" : "Importez d'abord un document"}
+            disabled={!documents.length}
+            aria-label="Votre question"
           />
           {loading ? (
-            <button type="button" className="send stop" onClick={onStop} title="Arrêter">
+            <button type="button" className="send stop" onClick={onStop} aria-label="Arrêter la réponse">
               <Stop />
             </button>
           ) : (
-            <button type="submit" className="send" disabled={!question.trim() || !hasDocuments} title="Envoyer">
+            <button
+              type="submit"
+              className="send"
+              disabled={!question.trim() || !documents.length}
+              aria-label="Envoyer la question"
+            >
               <Send />
             </button>
           )}
         </div>
-        <div className="composer-hint">Entrée pour envoyer · Maj+Entrée pour aller à la ligne</div>
+        <p className="composer-hint">Entrée pour envoyer, Maj+Entrée pour aller à la ligne</p>
       </form>
     </main>
   );

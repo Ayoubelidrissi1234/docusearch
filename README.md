@@ -40,7 +40,8 @@ frontend/
   src/api.js           appels au backend
   src/historique.js    sauvegarde des conversations (localStorage)
   src/export.js        export d'une réponse en .txt ou en PDF
-  src/components/      Sidebar, Chat, Message, Markdown, Icons
+  src/surligner.jsx    surligne les mots de la question dans les passages sources
+  src/components/      Sidebar, Chat, Message, SourcesPanel, Markdown, Icons
   src/styles.css       thème clair / sombre
 ```
 

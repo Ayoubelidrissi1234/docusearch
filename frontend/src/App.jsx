@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import Sidebar from "./components/Sidebar";
 import Chat from "./components/Chat";
+import SourcesPanel from "./components/SourcesPanel";
 import { askQuestion, deleteDocument, getDocuments, getStatus, uploadDocument } from "./api";
 import { chargerConversations, enregistrerConversations, nettoyer, nouvelId } from "./historique";
 
@@ -17,6 +18,9 @@ export default function App() {
   const [toast, setToast] = useState("");
   const [menu, setMenu] = useState(false);
   const [theme, setTheme] = useState(() => localStorage.getItem("theme") || "light");
+  // réponse dont les sources sont affichées à droite, et citation cliquée
+  const [vue, setVue] = useState(null);
+  const [citation, setCitation] = useState(null);
   const controller = useRef(null);
 
   useEffect(() => {
@@ -61,6 +65,13 @@ export default function App() {
   function nouvelleDiscussion() {
     setCourante(null);
     setMessages([]);
+    setVue(null);
+    setCitation(null);
+  }
+
+  function voirSources(index, numero) {
+    setVue(index);
+    setCitation(numero);
   }
 
   function ouvrirConversation(id) {
@@ -69,6 +80,8 @@ export default function App() {
     if (!conversation) return;
     setCourante(id);
     setMessages(conversation.messages);
+    setVue(null);
+    setCitation(null);
     setMenu(false);
   }
 
@@ -135,6 +148,8 @@ export default function App() {
 
     setQuestion("");
     setLoading(true);
+    setVue(messages.length + 1);
+    setCitation(null);
     setMessages((m) => [...m, { role: "user", text: q }, { role: "assistant", text: "", loading: true }]);
     controller.current = new AbortController();
 
@@ -159,8 +174,14 @@ export default function App() {
     setLoading(false);
   }
 
+  // par défaut, le panneau montre les sources de la dernière réponse
+  let affichee = vue;
+  if (affichee == null || !messages[affichee]) {
+    affichee = messages.findLastIndex((m) => m.role === "assistant");
+  }
+
   return (
-    <div className="app">
+    <div className={`app ${messages.length ? "" : "sans-sources"}`}>
       <Sidebar
         documents={documents}
         selected={selected}
@@ -186,10 +207,13 @@ export default function App() {
         onStop={() => controller.current?.abort()}
         onNew={nouvelleDiscussion}
         loading={loading}
-        hasDocuments={documents.length > 0}
-        nbSelected={selected.length}
+        documents={documents}
+        selected={selected}
+        vue={affichee}
+        onSources={voirSources}
         onMenu={() => setMenu(true)}
       />
+      <SourcesPanel message={messages[affichee]} question={messages[affichee - 1]?.text || ""} citation={citation} />
       {toast && <div className="toast">{toast}</div>}
     </div>
   );
